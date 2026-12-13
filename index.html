@@ -3,565 +3,250 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>128 BPM WebXR Rhythm</title>
+  <title>Neon Saber 3D</title>
+  <link rel="manifest" href="manifest.json" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-    body {
-      background: #070913;
-      color: #ffffff;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      overflow: hidden;
-      width: 100vw;
-      height: 100vh;
-    }
-    canvas {
-      display: block;
-      position: fixed;
-      inset: 0;
-      z-index: 1;
-    }
+    body { background: #070913; color: #fff; font-family: sans-serif; overflow: hidden; }
+    canvas { position: fixed; inset: 0; z-index: 1; }
     #hud {
-      position: fixed;
-      top: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 5;
-      display: flex;
-      gap: 28px;
-      background: rgba(10, 14, 28, 0.65);
-      border: 1px solid rgba(0, 240, 255, 0.25);
-      padding: 10px 24px;
-      border-radius: 999px;
-      backdrop-filter: blur(8px);
-      font-weight: 700;
-      letter-spacing: 1px;
-      font-size: 14px;
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 5;
+      display: flex; gap: 20px; padding: 8px 20px; border-radius: 999px;
+      background: rgba(10,14,28,0.7); border: 1px solid rgba(0,240,255,0.3); font-weight: 700;
     }
-    #hud span.val { color: #00f0ff; }
     #overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(7, 9, 19, 0.72);
-      backdrop-filter: blur(6px);
-      padding: 20px;
+      position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+      background: rgba(7,9,19,0.75);
     }
     #overlay.hidden { display: none; }
     .card {
-      width: 100%;
-      max-width: 440px;
-      background: rgba(14, 18, 36, 0.92);
-      border: 1px solid rgba(255, 42, 133, 0.35);
-      border-radius: 20px;
-      padding: 32px 24px;
-      text-align: center;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+      width: 90%; max-width: 380px; padding: 28px 22px; border-radius: 18px; text-align: center;
+      background: #0e1224; border: 1px solid rgba(255,42,133,0.4);
     }
-    .badge {
-      display: inline-block;
-      padding: 6px 14px;
-      border-radius: 999px;
-      border: 1px solid #00f0ff;
-      color: #00f0ff;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 1.5px;
-      margin-bottom: 16px;
+    h1 { color: #00f0ff; margin-bottom: 10px; font-size: 28px; }
+    h1.fail { color: #ff2a85; }
+    p { color: #cbd5e1; margin-bottom: 20px; font-size: 14px; }
+    button {
+      width: 100%; padding: 14px; border: 0; border-radius: 10px; font-weight: 800;
+      cursor: pointer; margin-bottom: 10px; font-size: 14px;
     }
-    h1 {
-      font-size: 32px;
-      font-weight: 900;
-      letter-spacing: 1.5px;
-      color: #00f0ff;
-      text-shadow: 0 0 18px rgba(0, 240, 255, 0.5);
-      margin-bottom: 10px;
-    }
-    h1.failed {
-      color: #ff2a85;
-      text-shadow: 0 0 18px rgba(255, 42, 133, 0.5);
-    }
-    p.sub {
-      color: #cbd5e1;
-      font-size: 15px;
-      line-height: 1.5;
-      margin-bottom: 24px;
-    }
-    .btn {
-      display: block;
-      width: 100%;
-      padding: 15px 20px;
-      border: none;
-      border-radius: 12px;
-      font-size: 15px;
-      font-weight: 800;
-      letter-spacing: 1px;
-      cursor: pointer;
-      transition: transform 0.12s ease, opacity 0.12s ease;
-      margin-bottom: 12px;
-    }
-    .btn:active { transform: scale(0.98); }
-    .btn-browser {
-      background: linear-gradient(135deg, #00f0ff, #0099ff);
-      color: #04101c;
-      box-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
-    }
-    .btn-vr {
-      background: linear-gradient(135deg, #ff2a85, #ff0055);
-      color: #ffffff;
-      box-shadow: 0 0 20px rgba(255, 42, 133, 0.35);
-    }
-    #vr-status {
-      margin-top: 8px;
-      font-size: 12px;
-      color: #94a3b8;
-    }
+    #vr-btn { background: #ff2a85; color: #fff; }
+    #web-btn { background: #00f0ff; color: #04101c; }
+    #status { font-size: 12px; color: #94a3b8; }
   </style>
 </head>
 <body>
   <div id="hud">
-    <div>SCORE: <span id="score-val" class="val">0</span></div>
-    <div>STREAK: <span id="streak-val" class="val">0</span></div>
-    <div>ENERGY: <span id="energy-val" class="val">100%</span></div>
+    <div>SCORE: <span id="score">0</span></div>
+    <div>STREAK: <span id="streak">0</span></div>
+    <div>ENERGY: <span id="energy">100%</span></div>
   </div>
 
   <div id="overlay">
     <div class="card">
-      <div class="badge">128 BPM WEBXR RHYTHM</div>
-      <h1 id="title-text">NEON SABER 3D</h1>
-      <p id="subtitle-text" class="sub">
-        Slice cyan blocks with your left saber and magenta blocks with your right saber!
-      </p>
-      <button id="play-browser-btn" class="btn btn-browser">PLAY IN BROWSER</button>
-      <button id="enter-vr-btn" class="btn btn-vr">ENTER VR MODE</button>
-      <div id="vr-status">Checking WebXR headset support...</div>
+      <h1 id="title">NEON SABER 3D</h1>
+      <p id="sub">128 BPM rhythm saber game. Hit cyan with left, pink with right.</p>
+      <button id="vr-btn">ENTER VR MODE</button>
+      <button id="web-btn">PLAY IN BROWSER</button>
+      <div id="status">Checking WebXR...</div>
     </div>
   </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+  </script>
 
   <script type="module">
     import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 
-    // --- DOM Elements ---
     const overlay = document.getElementById('overlay');
-    const titleText = document.getElementById('title-text');
-    const subtitleText = document.getElementById('subtitle-text');
-    const scoreVal = document.getElementById('score-val');
-    const streakVal = document.getElementById('streak-val');
-    const energyVal = document.getElementById('energy-val');
-    const playBrowserBtn = document.getElementById('play-browser-btn');
-    const enterVrBtn = document.getElementById('enter-vr-btn');
-    const vrStatus = document.getElementById('vr-status');
+    const title = document.getElementById('title');
+    const sub = document.getElementById('sub');
+    const scoreEl = document.getElementById('score');
+    const streakEl = document.getElementById('streak');
+    const energyEl = document.getElementById('energy');
+    const vrBtn = document.getElementById('vr-btn');
+    const webBtn = document.getElementById('web-btn');
+    const statusEl = document.getElementById('status');
 
-    // --- Game State ---
-    const BPM = 128;
-    const BEAT_INTERVAL = 60 / BPM; // ~0.46875s per beat
-    let isPlaying = false;
-    let score = 0;
-    let streak = 0;
-    let energy = 100;
-    let beatTimer = 0;
-    let beatCount = 0;
-    let currentSession = null;
+    const BEAT = 60 / 128;
+    let playing = false, score = 0, streak = 0, energy = 100, timer = 0, step = 0, xrSession = null;
 
-    // --- Three.js Scene Setup ---
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x070913);
     scene.fog = new THREE.FogExp2(0x070913, 0.035);
 
-    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 100);
     camera.position.set(0, 1.5, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
     renderer.xr.enabled = true;
     document.body.appendChild(renderer.domElement);
 
-    // --- Lighting ---
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
-    scene.add(ambientLight);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const grid = new THREE.GridHelper(40, 40, 0x00f0ff, 0x16213e);
+    grid.position.set(0, 0, -15);
+    scene.add(grid);
 
-    const dirLight = new THREE.DirectionalLight(0x00f0ff, 1.5);
-    dirLight.position.set(2, 6, 3);
-    scene.add(dirLight);
-
-    const pinkLight = new THREE.DirectionalLight(0xff2a85, 1.2);
-    pinkLight.position.set(-2, 4, -5);
-    scene.add(pinkLight);
-
-    // --- Neon Runway & Grid ---
-    const gridHelper = new THREE.GridHelper(40, 40, 0x00f0ff, 0x16213e);
-    gridHelper.position.y = 0;
-    gridHelper.position.z = -15;
-    scene.add(gridHelper);
-
-    const laneMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.25 });
-    const leftRail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 40), laneMat);
-    leftRail.position.set(-1.1, 0.02, -15);
-    scene.add(leftRail);
-
-    const rightRail = new THREE.Mesh(
-      new THREE.BoxGeometry(0.04, 0.04, 40),
-      new THREE.MeshBasicMaterial({ color: 0xff2a85, transparent: true, opacity: 0.25 })
-    );
-    rightRail.position.set(1.1, 0.02, -15);
-    scene.add(rightRail);
-
-    // --- Sabers Builder ---
-    function createSaber(colorHex) {
-      const group = new THREE.Group();
-      const hilt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.022, 0.025, 0.22, 12),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.2 })
-      );
-      hilt.rotation.x = Math.PI / 2;
-      group.add(hilt);
-
+    function makeSaber(color) {
+      const g = new THREE.Group();
       const blade = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.014, 0.014, 1.05, 12),
-        new THREE.MeshBasicMaterial({ color: colorHex })
+        new THREE.CylinderGeometry(0.015, 0.015, 1.05, 10),
+        new THREE.MeshBasicMaterial({ color })
       );
       blade.rotation.x = Math.PI / 2;
       blade.position.z = -0.6;
-      group.add(blade);
-
-      const glow = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.028, 0.028, 1.06, 12),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.28 })
-      );
-      glow.rotation.x = Math.PI / 2;
-      glow.position.z = -0.6;
-      group.add(glow);
-
-      return group;
+      g.add(blade);
+      return g;
     }
 
-    // Desktop/2D Fallback Sabers
-    const browserLeftSaber = createSaber(0x00f0ff);
-    const browserRightSaber = createSaber(0xff2a85);
-    browserLeftSaber.position.set(-0.45, 1.1, -0.7);
-    browserRightSaber.position.set(0.45, 1.1, -0.7);
-    scene.add(browserLeftSaber, browserRightSaber);
+    const webL = makeSaber(0x00f0ff), webR = makeSaber(0xff2a85);
+    scene.add(webL, webR);
 
-    // WebXR VR Controllers
-    const controller0 = renderer.getController(0);
-    const controller1 = renderer.getController(1);
-    const vrSaberLeft = createSaber(0x00f0ff);
-    const vrSaberRight = createSaber(0xff2a85);
-    controller0.add(vrSaberLeft);
-    controller1.add(vrSaberRight);
-    scene.add(controller0, controller1);
+    const c0 = renderer.getController(0), c1 = renderer.getController(1);
+    const vrL = makeSaber(0x00f0ff), vrR = makeSaber(0xff2a85);
+    c0.add(vrL); c1.add(vrR);
+    scene.add(c0, c1);
 
-    // --- Pointer Control for "Play in Browser" Mode ---
     const pointer = new THREE.Vector2(0, 0);
-    window.addEventListener('pointermove', (e) => {
-      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    addEventListener('pointermove', (e) => {
+      pointer.x = (e.clientX / innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / innerHeight) * 2 + 1;
     });
 
-    // --- Web Audio API Synthesizer (128 BPM Beat + Slice SFX) ---
-    let audioCtx = null;
-    function initAudio() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
+    let audio;
+    function beep(freq, dur, type = 'sine', vol = 0.25) {
+      audio = audio || new (AudioContext || webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      const now = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, now);
+      o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * 0.4), now + dur);
+      g.gain.setValueAtTime(vol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g); g.connect(audio.destination);
+      o.start(now); o.stop(now + dur);
     }
 
-    function playBeatSound(step) {
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      if (step % 2 === 0) {
-        // Kick drum
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(140, now);
-        osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
-        gain.gain.setValueAtTime(0.35, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-      } else {
-        // Synth off-beat pulse
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(step % 4 === 1 ? 220 : 293.66, now);
-        gain.gain.setValueAtTime(0.14, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-      }
-      osc.start(now);
-      osc.stop(now + 0.17);
-    }
-
-    function playSliceSound(isLeft) {
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(isLeft ? 520 : 660, now);
-      osc.frequency.exponentialRampToValueAtTime(isLeft ? 880 : 1040, now + 0.09);
-      gain.gain.setValueAtTime(0.22, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.11);
-    }
-
-    // --- Blocks & Particles ---
     const blocks = [];
-    const particles = [];
-    const blockGeo = new THREE.BoxGeometry(0.42, 0.42, 0.42);
-    const leftBlockMat = new THREE.MeshStandardMaterial({
-      color: 0x00f0ff,
-      emissive: 0x007799,
-      roughness: 0.25,
-    });
-    const rightBlockMat = new THREE.MeshStandardMaterial({
-      color: 0xff2a85,
-      emissive: 0x990044,
-      roughness: 0.25,
-    });
+    const geo = new THREE.BoxGeometry(0.42, 0.42, 0.42);
+    const matL = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x006688 });
+    const matR = new THREE.MeshStandardMaterial({ color: 0xff2a85, emissive: 0x880033 });
 
     function spawnBlock() {
-      const isLeft = Math.random() < 0.5;
-      const mesh = new THREE.Mesh(blockGeo, isLeft ? leftBlockMat : rightBlockMat);
-
-      // White directional indicator strip on front face
-      const strip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.06, 0.02),
-        new THREE.MeshBasicMaterial({ color: 0xffffff })
-      );
-      strip.position.z = 0.215;
-      mesh.add(strip);
-
-      const laneX = isLeft ? -0.45 + (Math.random() * 0.25 - 0.12) : 0.45 + (Math.random() * 0.25 - 0.12);
-      const laneY = 0.95 + Math.random() * 0.65;
-      mesh.position.set(laneX, laneY, -24);
-      mesh.userData = { isLeft };
-
-      scene.add(mesh);
-      blocks.push(mesh);
+      const left = Math.random() < 0.5;
+      const b = new THREE.Mesh(geo, left ? matL : matR);
+      b.position.set(left ? -0.45 : 0.45, 1.0 + Math.random() * 0.6, -24);
+      b.userData = { left };
+      scene.add(b);
+      blocks.push(b);
     }
 
-    function spawnBurst(pos, colorHex) {
-      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
-      const geo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
-      for (let i = 0; i < 8; i++) {
-        const shard = new THREE.Mesh(geo, mat);
-        shard.position.copy(pos);
-        shard.userData = {
-          vel: new THREE.Vector3(
-            (Math.random() - 0.5) * 4,
-            (Math.random() - 0.2) * 4,
-            (Math.random() - 0.5) * 4
-          ),
-          life: 0.45,
-        };
-        scene.add(shard);
-        particles.push(shard);
-      }
+    function hud() {
+      scoreEl.textContent = score;
+      streakEl.textContent = streak;
+      energyEl.textContent = `${Math.max(0, Math.round(energy))}%`;
     }
 
-    function clearEntities() {
+    function start() {
       blocks.forEach((b) => scene.remove(b));
       blocks.length = 0;
-      particles.forEach((p) => scene.remove(p));
-      particles.length = 0;
-    }
-
-    function updateHUD() {
-      scoreVal.textContent = score;
-      streakVal.textContent = streak;
-      energyVal.textContent = `${Math.max(0, Math.round(energy))}%`;
-    }
-
-    function startGame() {
-      initAudio();
-      clearEntities();
-      score = 0;
-      streak = 0;
-      energy = 100;
-      beatTimer = 0;
-      beatCount = 0;
-      isPlaying = true;
-      updateHUD();
+      score = 0; streak = 0; energy = 100; timer = 0; step = 0; playing = true;
+      title.textContent = 'NEON SABER 3D';
+      title.classList.remove('fail');
+      hud();
       overlay.classList.add('hidden');
+      beep(220, 0.12);
     }
 
-    function failTrack() {
-      isPlaying = false;
-      if (currentSession) {
-        currentSession.end().catch(() => {});
-      }
-      titleText.textContent = 'TRACK FAILED';
-      titleText.classList.add('failed');
-      subtitleText.textContent = `Final Score: ${score}. Hit Play or Enter VR Mode to slice again!`;
+    function fail() {
+      playing = false;
+      if (xrSession) xrSession.end().catch(() => {});
+      title.textContent = 'TRACK FAILED';
+      title.classList.add('fail');
+      sub.textContent = `Final Score: ${score}. Tap to try again.`;
       overlay.classList.remove('hidden');
     }
 
-    // --- Button Listeners ---
-    playBrowserBtn.addEventListener('click', () => {
-      browserLeftSaber.visible = true;
-      browserRightSaber.visible = true;
-      startGame();
-    });
+    webBtn.onclick = () => { webL.visible = webR.visible = true; start(); };
 
-    enterVrBtn.addEventListener('click', async () => {
-      if (!navigator.xr) {
-        vrStatus.textContent = 'WebXR not supported in this view. Open directly in Meta Quest Browser.';
-        return;
-      }
+    vrBtn.onclick = async () => {
+      if (!navigator.xr) { statusEl.textContent = 'Use Meta Quest Browser for VR.'; return; }
       try {
-        initAudio();
-        const session = await navigator.xr.requestSession('immersive-vr', {
-          optionalFeatures: ['local-floor', 'bounded-floor'],
-        });
-        currentSession = session;
-        browserLeftSaber.visible = false;
-        browserRightSaber.visible = false;
+        xrSession = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+        webL.visible = webR.visible = false;
+        xrSession.addEventListener('end', () => { xrSession = null; webL.visible = webR.visible = true; playing = false; overlay.classList.remove('hidden'); });
+        await renderer.xr.setSession(xrSession);
+        start();
+      } catch (e) { statusEl.textContent = e.message; }
+    };
 
-        session.addEventListener('end', () => {
-          currentSession = null;
-          browserLeftSaber.visible = true;
-          browserRightSaber.visible = true;
-          if (isPlaying) {
-            isPlaying = false;
-            overlay.classList.remove('hidden');
-          }
-        });
-
-        await renderer.xr.setSession(session);
-        startGame();
-      } catch (err) {
-        vrStatus.textContent = `VR Error: ${err.message}`;
-      }
-    });
-
-    // Check WebXR capability on load
     if (navigator.xr) {
-      navigator.xr.isSessionSupported('immersive-vr').then((supported) => {
-        vrStatus.textContent = supported
-          ? 'Meta Quest / WebXR VR Ready'
-          : 'Immersive VR unavailable in this window (use Meta Quest Browser tab)';
+      navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
+        statusEl.textContent = ok ? 'WebXR VR Ready' : '2D Browser Mode';
       });
     } else {
-      vrStatus.textContent = 'Browser mode ready (WebXR unavailable on this device)';
+      statusEl.textContent = '2D Browser Mode';
     }
 
-    // --- Resize Handling ---
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setSize(innerWidth, innerHeight);
     });
 
-    // --- Collision Helper ---
-    const blockPos = new THREE.Vector3();
-    const saberTip = new THREE.Vector3();
-    const saberBase = new THREE.Vector3();
-
-    function checkSaberHit(saberGroup, targetPos, threshold) {
-      saberGroup.getWorldPosition(saberBase);
-      saberTip.set(0, 0, -0.75).applyMatrix4(saberGroup.matrixWorld);
-      return (
-        saberBase.distanceTo(targetPos) < threshold ||
-        saberTip.distanceTo(targetPos) < threshold
-      );
+    const bPos = new THREE.Vector3(), tip = new THREE.Vector3();
+    function hit(saber, pos, r) {
+      tip.set(0, 0, -0.75).applyMatrix4(saber.matrixWorld);
+      return tip.distanceTo(pos) < r;
     }
 
-    // --- Main Render & Game Loop ---
     const clock = new THREE.Clock();
-
     renderer.setAnimationLoop(() => {
       const dt = Math.min(clock.getDelta(), 0.05);
+      grid.position.z = ((grid.position.z + dt * 10) % 10) - 15;
 
-      // Animate runway grid forward
-      gridHelper.position.z += dt * 10;
-      if (gridHelper.position.z > -5) gridHelper.position.z = -15;
-
-      // Update desktop/browser saber positions from mouse/touch
       if (!renderer.xr.isPresenting) {
-        const targetX = pointer.x * 1.1;
-        const targetY = 1.25 + pointer.y * 0.55;
-        browserLeftSaber.position.set(targetX - 0.32, targetY, -0.65);
-        browserRightSaber.position.set(targetX + 0.32, targetY, -0.65);
-        browserLeftSaber.rotation.z = -pointer.x * 0.5;
-        browserRightSaber.rotation.z = -pointer.x * 0.5;
+        const x = pointer.x * 1.1, y = 1.25 + pointer.y * 0.55;
+        webL.position.set(x - 0.3, y, -0.65);
+        webR.position.set(x + 0.3, y, -0.65);
       }
 
-      if (isPlaying) {
-        // 128 BPM Beat Spawner
-        beatTimer += dt;
-        if (beatTimer >= BEAT_INTERVAL) {
-          beatTimer -= BEAT_INTERVAL;
-          beatCount++;
-          playBeatSound(beatCount);
+      if (playing) {
+        timer += dt;
+        if (timer >= BEAT) {
+          timer -= BEAT;
+          beep(++step % 2 === 0 ? 130 : 260, 0.1, step % 2 === 0 ? 'sine' : 'triangle', 0.22);
           spawnBlock();
         }
 
-        // Move Blocks & Check Saber Slices
-        const blockSpeed = 11.5;
+        const L = renderer.xr.isPresenting ? vrL : webL;
+        const R = renderer.xr.isPresenting ? vrR : webR;
+        const rad = renderer.xr.isPresenting ? 0.62 : 0.72;
+
         for (let i = blocks.length - 1; i >= 0; i--) {
           const b = blocks[i];
-          b.position.z += blockSpeed * dt;
-          b.getWorldPosition(blockPos);
+          b.position.z += 11.5 * dt;
+          b.getWorldPosition(bPos);
 
-          const activeLeft = renderer.xr.isPresenting ? vrSaberLeft : browserLeftSaber;
-          const activeRight = renderer.xr.isPresenting ? vrSaberRight : browserRightSaber;
-          const hitRadius = renderer.xr.isPresenting ? 0.62 : 0.72;
-
-          const hitLeft = b.userData.isLeft && checkSaberHit(activeLeft, blockPos, hitRadius);
-          const hitRight = !b.userData.isLeft && checkSaberHit(activeRight, blockPos, hitRadius);
-
-          if (hitLeft || hitRight) {
-            playSliceSound(b.userData.isLeft);
-            spawnBurst(blockPos, b.userData.isLeft ? 0x00f0ff : 0xff2a85);
-            scene.remove(b);
-            blocks.splice(i, 1);
-
-            streak++;
-            score += 100 * Math.min(8, 1 + Math.floor(streak / 4));
-            energy = Math.min(100, energy + 4);
-            updateHUD();
-            continue;
+          if ((b.userData.left && hit(L, bPos, rad)) || (!b.userData.left && hit(R, bPos, rad))) {
+            beep(b.userData.left ? 560 : 720, 0.09, 'sawtooth', 0.18);
+            scene.remove(b); blocks.splice(i, 1);
+            streak++; score += 100; energy = Math.min(100, energy + 4);
+            hud(); continue;
           }
 
-          // Missed block passed behind player
           if (b.position.z > 1.2) {
-            scene.remove(b);
-            blocks.splice(i, 1);
-            streak = 0;
-            energy -= 20;
-            updateHUD();
-
-            if (energy <= 0) {
-              failTrack();
-              break;
-            }
+            scene.remove(b); blocks.splice(i, 1);
+            streak = 0; energy -= 20; hud();
+            if (energy <= 0) { fail(); break; }
           }
         }
       }
-
-      // Update Burst Particles
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.position.addScaledVector(p.userData.vel, dt);
-        p.rotation.x += dt * 8;
-        p.rotation.y += dt * 8;
-        p.userData.life -= dt;
-        if (p.userData.life <= 0) {
-          scene.remove(p);
-          particles.splice(i, 1);
-        }
-      }
-
       renderer.render(scene, camera);
     });
   </script>
