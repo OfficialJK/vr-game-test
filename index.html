@@ -1,13 +1,612 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VR Game</title>
-  <link rel="manifest" href="manifest.json">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#050814" />
+  <title>NEON SABER VR</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #050814;
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    #menu {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.85), rgba(3, 6, 16, 0.96));
+      text-align: center;
+      padding: 24px;
+      transition: opacity 0.3s ease;
+    }
+    #menu.hidden { opacity: 0; pointer-events: none; }
+    .tag {
+      font-size: 12px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #00f0ff;
+      border: 1px solid rgba(0, 240, 255, 0.4);
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+      background: rgba(0, 240, 255, 0.08);
+    }
+    h1 {
+      font-size: clamp(34px, 6vw, 58px);
+      font-weight: 900;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, #00f0ff, #ffffff, #ff2a85);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+    }
+    p.desc {
+      max-width: 500px;
+      color: #cbd5e1;
+      font-size: 15px;
+      line-height: 1.5;
+      margin-bottom: 26px;
+    }
+    .btns { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 12px;
+      padding: 15px 28px;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      transition: transform 0.15s ease;
+    }
+    button:active { transform: scale(0.95); }
+    #start-2d {
+      background: linear-gradient(135deg, #00f0ff, #0284c7);
+      color: #041019;
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.45);
+    }
+    #start-vr {
+      background: linear-gradient(135deg, #ff2a85, #be185d);
+      color: #fff;
+      box-shadow: 0 0 24px rgba(255, 42, 133, 0.45);
+    }
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-weight: 800;
+    }
+    .pill {
+      background: rgba(5, 8, 20, 0.78);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 15px;
+    }
+    .cyan { color: #00f0ff; }
+    .pink { color: #ff2a85; }
+  </style>
 </head>
 <body>
-  <h1>VR Game</h1>
-  <p>Your game content goes here.</p>
+  <div id="hud">
+    <div class="pill">SCORE: <span id="score" class="cyan">0</span>  |  STREAK: <span id="streak" class="pink">0</span></div>
+    <div class="pill">MULTIPLIER: <span id="mult" class="cyan">1x</span>  |  ENERGY: <span id="energy" class="pink">100%</span></div>
+  </div>
+
+  <div id="menu">
+    <div class="tag">128 BPM WebXR Rhythm</div>
+    <h1>NEON SABER VR</h1>
+    <p class="desc">
+      Slice <strong style="color:#00f0ff">CYAN</strong> cubes with your Left Saber and <strong style="color:#ff2a85">MAGENTA</strong> cubes with your Right Saber!
+      Follow the arrow direction for bonus slice points.
+    </p>
+    <div class="btns">
+      <button id="start-2d">Play in Browser</button>
+      <button id="start-vr">Enter VR Mode</button>
+    </div>
+  </div>
+
+  <a-scene
+    id="scene"
+    webxr="requiredFeatures: local-floor; optionalFeatures: hand-tracking, bounded-floor;"
+    renderer="antialias: true; colorManagement: true; highRefreshRate: true;"
+    background="color: #050814"
+    fog="type: exponential; color: #050814; density: 0.026"
+  >
+    <a-entity light="type: ambient; color: #475569; intensity: 0.7"></a-entity>
+    <a-entity light="type: point; color: #00f0ff; intensity: 2.0; distance: 35" position="-3 4 -8"></a-entity>
+    <a-entity light="type: point; color: #ff2a85; intensity: 2.0; distance: 35" position="3 4 -8"></a-entity>
+
+    <a-plane position="0 0 -18" rotation="-90 0 0" width="3.4" height="44" color="#090d1e" metalness="0.7" roughness="0.25"></a-plane>
+    <a-box position="-1.75 0.04 -18" width="0.08" height="0.08" depth="44" color="#00f0ff" emissive="#00f0ff" emissive-intensity="0.9"></a-box>
+    <a-box position="1.75 0.04 -18" width="0.08" height="0.08" depth="44" color="#ff2a85" emissive="#ff2a85" emissive-intensity="0.9"></a-box>
+    <a-box position="0 0.02 -18" width="0.03" height="0.03" depth="44" color="#334155"></a-box>
+
+    <a-entity id="tunnel"></a-entity>
+
+    <a-entity position="0 2.85 -6.5" rotation="10 0 0">
+      <a-plane width="4.2" height="0.9" color="#060a18" opacity="0.85" material="shader: flat">
+        <a-box position="0 0.46 0.01" width="4.24" height="0.04" depth="0.02" color="#00f0ff" emissive="#00f0ff"></a-box>
+        <a-box position="0 -0.46 0.01" width="4.24" height="0.04" depth="0.02" color="#ff2a85" emissive="#ff2a85"></a-box>
+      </a-plane>
+      <a-text id="vr-score" value="SCORE: 0   |   1x" position="-1.9 0.16 0.03" width="4.6" color="#00f0ff" font="mozillavr"></a-text>
+      <a-text id="vr-energy" value="STREAK: 0   |   ENERGY: 100%" position="-1.9 -0.18 0.03" width="4.2" color="#ff2a85" font="mozillavr"></a-text>
+    </a-entity>
+
+    <a-entity id="world"></a-entity>
+
+    <a-entity id="rig" position="0 0 0">
+      <a-camera id="cam" position="0 1.6 0" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false"></a-camera>
+
+      <a-entity id="left-ctrl" oculus-touch-controls="hand: left" vive-controls="hand: left" windows-motion-controls="hand: left">
+        <a-entity id="left-saber" rotation="-38 0 0">
+          <a-cylinder position="0 0 -0.06" rotation="90 0 0" radius="0.022" height="0.22" color="#1e293b" metalness="0.8" roughness="0.2"></a-cylinder>
+          <a-cylinder position="0 0 -0.17" rotation="90 0 0" radius="0.026" height="0.025" color="#00f0ff" emissive="#00f0ff"></a-cylinder>
+          <a-cylinder id="left-blade" position="0 0 -0.68" rotation="90 0 0" radius="0.016" height="1.0" color="#ffffff" emissive="#00f0ff" emissive-intensity="1.2">
+            <a-cylinder radius="0.032" height="1.02" color="#00f0ff" material="shader: flat; opacity: 0.35; transparent: true"></a-cylinder>
+          </a-cylinder>
+          <a-entity id="left-tip" position="0 0 -1.16"></a-entity>
+          <a-entity id="left-base" position="0 0 -0.20"></a-entity>
+        </a-entity>
+      </a-entity>
+
+      <a-entity id="right-ctrl" oculus-touch-controls="hand: right" vive-controls="hand: right" windows-motion-controls="hand: right">
+        <a-entity id="right-saber" rotation="-38 0 0">
+          <a-cylinder position="0 0 -0.06" rotation="90 0 0" radius="0.022" height="0.22" color="#1e293b" metalness="0.8" roughness="0.2"></a-cylinder>
+          <a-cylinder position="0 0 -0.17" rotation="90 0 0" radius="0.026" height="0.025" color="#ff2a85" emissive="#ff2a85"></a-cylinder>
+          <a-cylinder id="right-blade" position="0 0 -0.68" rotation="90 0 0" radius="0.016" height="1.0" color="#ffffff" emissive="#ff2a85" emissive-intensity="1.2">
+            <a-cylinder radius="0.032" height="1.02" color="#ff2a85" material="shader: flat; opacity: 0.35; transparent: true"></a-cylinder>
+          </a-cylinder>
+          <a-entity id="right-tip" position="0 0 -1.16"></a-entity>
+          <a-entity id="right-base" position="0 0 -0.20"></a-entity>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    class RhythmSynth {
+      constructor() {
+        this.ctx = null;
+        this.beatCount = 0;
+        this.bassNotes = [65.41, 65.41, 77.78, 87.31, 98.00, 98.00, 77.78, 58.27];
+      }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      }
+      playBeat(onPulse) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const step = this.beatCount % 8;
+
+        const kickOsc = this.ctx.createOscillator();
+        const kickGain = this.ctx.createGain();
+        kickOsc.type = 'sine';
+        kickOsc.frequency.setValueAtTime(135, now);
+        kickOsc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+        kickGain.gain.setValueAtTime(0.32, now);
+        kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        kickOsc.connect(kickGain);
+        kickGain.connect(this.ctx.destination);
+        kickOsc.start(now);
+        kickOsc.stop(now + 0.16);
+
+        const bassOsc = this.ctx.createOscillator();
+        const bassGain = this.ctx.createGain();
+        bassOsc.type = 'sawtooth';
+        bassOsc.frequency.setValueAtTime(this.bassNotes[step], now);
+        bassGain.gain.setValueAtTime(0.11, now);
+        bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        bassOsc.connect(bassGain);
+        bassGain.connect(this.ctx.destination);
+        bassOsc.start(now);
+        bassOsc.stop(now + 0.24);
+
+        if (step % 2 === 1) {
+          const arp = this.ctx.createOscillator();
+          const arpGain = this.ctx.createGain();
+          arp.type = 'triangle';
+          arp.frequency.setValueAtTime(this.bassNotes[step] * 4, now);
+          arpGain.gain.setValueAtTime(0.07, now);
+          arpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          arp.connect(arpGain);
+          arpGain.connect(this.ctx.destination);
+          arp.start(now);
+          arp.stop(now + 0.18);
+        }
+
+        if (onPulse) onPulse(this.beatCount);
+        this.beatCount++;
+      }
+      sliceHit(goodDirection = true) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(goodDirection ? 680 : 320, now);
+        osc.frequency.exponentialRampToValueAtTime(goodDirection ? 1480 : 180, now + 0.13);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+      miss() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(120, now);
+        osc.frequency.linearRampToValueAtTime(65, now + 0.25);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+    }
+
+    const synth = new RhythmSynth();
+
+    const tunnelEl = document.getElementById('tunnel');
+    const rings = [];
+    for (let i = 1; i <= 7; i++) {
+      const r = document.createElement('a-torus');
+      r.setAttribute('position', `0 1.6 ${-i * 5.5}`);
+      r.setAttribute('radius', '3.6');
+      r.setAttribute('radius-tubular', '0.035');
+      r.setAttribute('segments-radial', '8');
+      r.setAttribute('segments-tubular', '4');
+      r.setAttribute('rotation', '0 0 45');
+      r.setAttribute('color', i % 2 === 0 ? '#00f0ff' : '#ff2a85');
+      r.setAttribute('material', `shader: flat; opacity: ${Math.max(0.2, 0.8 - i * 0.08)}`);
+      tunnelEl.appendChild(r);
+      rings.push(r);
+    }
+
+    const BPM = 128;
+    const BEAT_INTERVAL = 60 / BPM;
+    const CUBE_SPEED = 11.5;
+    const SPAWN_Z = -26;
+
+    const state = {
+      active: false,
+      inVR: false,
+      score: 0,
+      streak: 0,
+      mult: 1,
+      energy: 100,
+      beatTimer: 0,
+      cubes: [],
+      halves: [],
+      lastTime: performance.now(),
+      prevLeftTip: new THREE.Vector3(),
+      prevRightTip: new THREE.Vector3(),
+      leftVel: new THREE.Vector3(),
+      rightVel: new THREE.Vector3()
+    };
+
+    const worldEl = document.getElementById('world');
+    const sceneEl = document.getElementById('scene');
+    const menuEl = document.getElementById('menu');
+
+    const uiScore = document.getElementById('score');
+    const uiStreak = document.getElementById('streak');
+    const uiMult = document.getElementById('mult');
+    const uiEnergy = document.getElementById('energy');
+    const vrScore = document.getElementById('vr-score');
+    const vrEnergy = document.getElementById('vr-energy');
+
+    function updateUI() {
+      state.mult = Math.min(8, 1 + Math.floor(state.streak / 5));
+      uiScore.textContent = state.score;
+      uiStreak.textContent = state.streak;
+      uiMult.textContent = state.mult + 'x';
+      uiEnergy.textContent = state.energy + '%';
+      vrScore.setAttribute('value', `SCORE: ${state.score}   |   ${state.mult}x`);
+      vrEnergy.setAttribute('value', `STREAK: ${state.streak}   |   ENERGY: ${state.energy}%`);
+    }
+
+    function startGame() {
+      synth.init();
+      state.cubes.forEach(c => c.el.remove());
+      state.halves.forEach(h => h.el.remove());
+      state.cubes = [];
+      state.halves = [];
+      state.score = 0;
+      state.streak = 0;
+      state.mult = 1;
+      state.energy = 100;
+      state.beatTimer = 0;
+      state.active = true;
+      menuEl.classList.add('hidden');
+      updateUI();
+    }
+
+    const LANES_X = [-0.65, -0.22, 0.22, 0.65];
+    const ROWS_Y = [0.95, 1.45, 1.9];
+    const DIRS = [
+      { label: 'v', rot: 0,   vec: new THREE.Vector3(0, -1, 0) },
+      { label: '^', rot: 180, vec: new THREE.Vector3(0, 1, 0) },
+      { label: '<', rot: -90, vec: new THREE.Vector3(-1, 0, 0) },
+      { label: '>', rot: 90,  vec: new THREE.Vector3(1, 0, 0) },
+      { label: 'o', rot: 0,   vec: null }
+    ];
+
+    function spawnBeatCube(beatNum) {
+      const count = (beatNum % 4 === 0 && Math.random() > 0.45) ? 2 : 1;
+      const usedLanes = new Set();
+
+      for (let n = 0; n < count; n++) {
+        const isLeft = count === 2 ? (n === 0) : (Math.random() < 0.5);
+        const color = isLeft ? '#00f0ff' : '#ff2a85';
+        const hand = isLeft ? 'left' : 'right';
+
+        let laneIdx = isLeft ? Math.floor(Math.random() * 2) : (2 + Math.floor(Math.random() * 2));
+        if (usedLanes.has(laneIdx)) laneIdx = (laneIdx + 1) % 4;
+        usedLanes.add(laneIdx);
+
+        const x = LANES_X[laneIdx];
+        const y = ROWS_Y[Math.floor(Math.random() * ROWS_Y.length)];
+        const dirObj = DIRS[Math.floor(Math.random() * DIRS.length)];
+
+        const box = document.createElement('a-box');
+        box.setAttribute('width', '0.38');
+        box.setAttribute('height', '0.38');
+        box.setAttribute('depth', '0.38');
+        box.setAttribute('color', color);
+        box.setAttribute('emissive', color);
+        box.setAttribute('emissive-intensity', '0.45');
+        box.setAttribute('metalness', '0.3');
+        box.setAttribute('roughness', '0.2');
+
+        const face = document.createElement('a-entity');
+        face.setAttribute('position', '0 0 0.195');
+        face.setAttribute('rotation', `0 0 ${dirObj.rot}`);
+
+        if (dirObj.vec) {
+          const tri = document.createElement('a-triangle');
+          tri.setAttribute('vertex-a', '0 -0.11 0');
+          tri.setAttribute('vertex-b', '-0.11 0.08 0');
+          tri.setAttribute('vertex-c', '0.11 0.08 0');
+          tri.setAttribute('color', '#ffffff');
+          tri.setAttribute('material', 'shader: flat');
+          face.appendChild(tri);
+        } else {
+          const dot = document.createElement('a-circle');
+          dot.setAttribute('radius', '0.075');
+          dot.setAttribute('color', '#ffffff');
+          dot.setAttribute('material', 'shader: flat');
+          face.appendChild(dot);
+        }
+
+        box.appendChild(face);
+        box.object3D.position.set(x, y, SPAWN_Z);
+        worldEl.appendChild(box);
+
+        state.cubes.push({
+          el: box,
+          hand,
+          color,
+          dirVec: dirObj.vec,
+          sliced: false
+        });
+      }
+    }
+
+    function spawnSlicedHalves(pos, color, swingVel) {
+      for (let side of [-1, 1]) {
+        const half = document.createElement('a-box');
+        half.setAttribute('width', '0.36');
+        half.setAttribute('height', '0.17');
+        half.setAttribute('depth', '0.36');
+        half.setAttribute('color', color);
+        half.setAttribute('emissive', color);
+        half.setAttribute('emissive-intensity', '0.7');
+        half.object3D.position.copy(pos);
+        half.object3D.position.y += side * 0.1;
+        worldEl.appendChild(half);
+
+        state.halves.push({
+          el: half,
+          vel: new THREE.Vector3(
+            side * (1.8 + Math.random() * 1.5) + swingVel.x * 0.25,
+            1.6 + side * 0.8,
+            2.5
+          ),
+          rotVel: new THREE.Vector3(side * 6, side * 4, side * 7),
+          life: 0.55
+        });
+      }
+    }
+
+    function distToSegment(p, a, b) {
+      const ab = new THREE.Vector3().subVectors(b, a);
+      const ap = new THREE.Vector3().subVectors(p, a);
+      const lenSq = ab.lengthSq();
+      let t = lenSq > 0 ? ap.dot(ab) / lenSq : 0;
+      t = Math.max(0, Math.min(1, t));
+      const closest = a.clone().addScaledVector(ab, t);
+      return p.distanceTo(closest);
+    }
+
+    const leftCtrl = document.getElementById('left-ctrl');
+    const rightCtrl = document.getElementById('right-ctrl');
+    const leftBase = document.getElementById('left-base');
+    const leftTip = document.getElementById('left-tip');
+    const rightBase = document.getElementById('right-base');
+    const rightTip = document.getElementById('right-tip');
+
+    window.addEventListener('pointermove', (e) => {
+      if (state.inVR) return;
+      const nx = (e.clientX / window.innerWidth) * 2 - 1;
+      const ny = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      leftCtrl.object3D.position.set(nx * 0.9 - 0.35, 1.35 + ny * 0.65, -0.45);
+      leftCtrl.object3D.rotation.set(-0.4 + ny * 0.6, -nx * 0.5, -nx * 0.8);
+
+      rightCtrl.object3D.position.set(nx * 0.9 + 0.35, 1.35 + ny * 0.65, -0.45);
+      rightCtrl.object3D.rotation.set(-0.4 + ny * 0.6, -nx * 0.5, -nx * 0.8);
+    });
+
+    document.getElementById('start-2d').addEventListener('click', () => {
+      leftCtrl.object3D.position.set(-0.35, 1.35, -0.45);
+      rightCtrl.object3D.position.set(0.35, 1.35, -0.45);
+      startGame();
+    });
+
+    document.getElementById('start-vr').addEventListener('click', async () => {
+      startGame();
+      try {
+        await sceneEl.enterVR();
+      } catch (e) {
+        console.warn('VR entry:', e);
+      }
+    });
+
+    sceneEl.addEventListener('enter-vr', () => {
+      state.inVR = true;
+      document.getElementById('hud').style.display = 'none';
+      leftCtrl.object3D.position.set(0, 0, 0);
+      leftCtrl.object3D.rotation.set(0, 0, 0);
+      rightCtrl.object3D.position.set(0, 0, 0);
+      rightCtrl.object3D.rotation.set(0, 0, 0);
+      if (!state.active) startGame();
+    });
+
+    sceneEl.addEventListener('exit-vr', () => {
+      state.inVR = false;
+      document.getElementById('hud').style.display = 'flex';
+    });
+
+    const lBasePos = new THREE.Vector3();
+    const lTipPos = new THREE.Vector3();
+    const rBasePos = new THREE.Vector3();
+    const rTipPos = new THREE.Vector3();
+
+    function tick(now) {
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+      state.lastTime = now;
+
+      leftBase.object3D.getWorldPosition(lBasePos);
+      leftTip.object3D.getWorldPosition(lTipPos);
+      rightBase.object3D.getWorldPosition(rBasePos);
+      rightTip.object3D.getWorldPosition(rTipPos);
+
+      if (dt > 0) {
+        state.leftVel.subVectors(lTipPos, state.prevLeftTip).divideScalar(dt);
+        state.rightVel.subVectors(rTipPos, state.prevRightTip).divideScalar(dt);
+      }
+      state.prevLeftTip.copy(lTipPos);
+      state.prevRightTip.copy(rTipPos);
+
+      if (state.active) {
+        state.beatTimer += dt;
+        if (state.beatTimer >= BEAT_INTERVAL) {
+          state.beatTimer -= BEAT_INTERVAL;
+          synth.playBeat((beat) => {
+            spawnBeatCube(beat);
+            rings.forEach((ring, idx) => {
+              const s = idx === (beat % rings.length) ? 1.07 : 1.0;
+              ring.object3D.scale.set(s, s, 1);
+            });
+          });
+        }
+
+        for (let i = state.cubes.length - 1; i >= 0; i--) {
+          const c = state.cubes[i];
+          const pos = c.el.object3D.position;
+          pos.z += CUBE_SPEED * dt;
+
+          const base = c.hand === 'left' ? lBasePos : rBasePos;
+          const tip = c.hand === 'left' ? lTipPos : rTipPos;
+          const vel = c.hand === 'left' ? state.leftVel : state.rightVel;
+          const ctrl = c.hand === 'left' ? leftCtrl : rightCtrl;
+
+          if (!c.sliced && distToSegment(pos, base, tip) < 0.34) {
+            c.sliced = true;
+
+            let dirBonus = true;
+            if (c.dirVec && vel.length() > 0.3) {
+              const swingDir = vel.clone().normalize();
+              dirBonus = swingDir.dot(c.dirVec) > 0.15;
+            }
+
+            synth.sliceHit(dirBonus);
+            if (ctrl.components['haptics']) {
+              ctrl.components['haptics'].pulse(dirBonus ? 0.85 : 0.4, 55);
+            }
+
+            spawnSlicedHalves(pos, c.color, vel);
+            c.el.remove();
+            state.cubes.splice(i, 1);
+
+            state.streak += 1;
+            state.energy = Math.min(100, state.energy + 3);
+            state.score += (dirBonus ? 115 : 65) * state.mult;
+            updateUI();
+            continue;
+          }
+
+          if (pos.z > 1.2) {
+            synth.miss();
+            c.el.remove();
+            state.cubes.splice(i, 1);
+            state.streak = 0;
+            state.energy = Math.max(0, state.energy - 12);
+            updateUI();
+
+            if (state.energy <= 0) {
+              state.active = false;
+              menuEl.classList.remove('hidden');
+              menuEl.querySelector('h1').textContent = 'TRACK FAILED';
+              menuEl.querySelector('p.desc').textContent =
+                `Final Score: ${state.score}. Hit Play or Enter VR Mode to slice again!`;
+            }
+          }
+        }
+      }
+
+      for (let i = state.halves.length - 1; i >= 0; i--) {
+        const h = state.halves[i];
+        h.life -= dt;
+        if (h.life <= 0) {
+          h.el.remove();
+          state.halves.splice(i, 1);
+        } else {
+          h.el.object3D.position.addScaledVector(h.vel, dt);
+          h.vel.y -= 9.8 * dt;
+          h.el.object3D.rotation.x += h.rotVel.x * dt;
+          h.el.object3D.rotation.y += h.rotVel.y * dt;
+          h.el.object3D.rotation.z += h.rotVel.z * dt;
+        }
+      }
+
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
 </body>
 </html>
